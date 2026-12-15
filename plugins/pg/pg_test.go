@@ -140,6 +140,7 @@ func TestReadToolsCannotWrite(t *testing.T) {
 		"two statements": `{"sql":"SELECT 1; DELETE FROM orders"}`,
 		"cte write":      `{"sql":"WITH d AS (DELETE FROM orders RETURNING id) SELECT * FROM d"}`,
 		"escape tx":      `{"sql":"SET TRANSACTION READ WRITE"}`,
+		"escape guc":     `{"sql":"SELECT set_config('transaction_read_only', 'off', true)"}`,
 		"ddl":            `{"sql":"CREATE TABLE evil (x int)"}`,
 		"timeout":        `{"sql":"SELECT pg_sleep(2)"}`,
 	}
@@ -152,6 +153,18 @@ func TestReadToolsCannotWrite(t *testing.T) {
 	dbc.QueryRow(context.Background(), "SELECT count(*) FROM orders WHERE status = 'pending'").Scan(&n)
 	if n != 5 {
 		t.Fatalf("data changed through a read tool: %d pending rows", n)
+	}
+	// A session-level SET must not survive into later calls on a pooled
+	// connection: run it on every connection, then the timeout must still apply.
+	for i := 0; i < 8; i++ {
+		run(t, p, "pg_query", `{"sql":"SET statement_timeout = 0"}`)
+		run(t, p, "pg_query", `{"sql":"SET default_transaction_read_only = off"}`)
+	}
+	if out, err := run(t, p, "pg_query", `{"sql":"SELECT pg_sleep(2)"}`); err == nil {
+		t.Errorf("session SET disabled the statement timeout: %s", out)
+	}
+	if out, err := run(t, p, "pg_query", `{"sql":"SET TRANSACTION READ WRITE"}`); err == nil {
+		t.Errorf("read-only escape after session SET: %s", out)
 	}
 	if _, err := run(t, p, "pg_query", `{"sql":"UPDATE orders SET status = 'x'"}`); err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("write error should tell the agent the tool is read-only: %v", err)

@@ -77,11 +77,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
       - name: govulncheck (every OS the release ships for)
         run: |
+          # Build the scanner for this runner once; GOOS only changes what it analyses.
+          scanner="$(go env GOPATH)/bin/govulncheck"
           for os in linux darwin windows; do
             echo "::group::GOOS=$os"
-            GOOS=$os go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show verbose ./...
+            GOOS=$os "$scanner" -show verbose ./...
             echo "::endgroup::"
           done
 

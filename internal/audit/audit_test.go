@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -24,7 +25,9 @@ func writeLog(t *testing.T, n int) string {
 		}
 	}
 	l.Close()
-	if fi, _ := os.Stat(l.Path()); fi.Mode().Perm() != 0o600 {
+	// Windows has no Unix permission bits; there the file inherits the
+	// owner-only ACL of the user's profile folder.
+	if fi, _ := os.Stat(l.Path()); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("audit file mode %v, want 0600", fi.Mode().Perm())
 	}
 	return l.Path()

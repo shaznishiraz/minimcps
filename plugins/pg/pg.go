@@ -270,6 +270,13 @@ func (p *Plugin) readTx(ctx context.Context, fn func(pgx.Tx) error) error {
 	if _, err := tx.Exec(ctx, fmt.Sprintf("SET LOCAL statement_timeout = %d", p.cfg.StatementTimeoutMs)); err != nil {
 		return friendly(err)
 	}
+	// Run a query before the agent's statement. Once a transaction has taken a
+	// snapshot, Postgres refuses SET TRANSACTION READ WRITE (SQLSTATE 25001), so
+	// the agent cannot switch this transaction out of READ ONLY. The transaction
+	// is always rolled back, which also undoes any session-level SET it ran.
+	if _, err := tx.Exec(ctx, "SELECT 1"); err != nil {
+		return friendly(err)
+	}
 	return friendly(fn(tx))
 }
 
