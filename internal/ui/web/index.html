@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniMCPs</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark"><span></span></span>minimcps</div>
+  <span class="sep">/</span>
+  <span id="project">…</span>
+  <div class="grow"></div>
+  <span class="pill"><span class="dot ok"></span><span id="mode">…</span></span>
+  <button id="theme" class="icon" aria-label="Switch theme">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path></svg>
+  </button>
+</header>
+<div class="layout">
+  <nav class="side">
+    <a href="#overview" class="active">Overview</a>
+    <a href="#approvals">Approvals <span class="badge m" id="pending-count">0</span></a>
+    <a href="#audit">Audit log</a>
+    <div class="rule"></div>
+    <div class="label">Plugins</div>
+    <div id="nav-plugins"></div>
+  </nav>
+  <main>
+    <section id="overview">
+      <div class="head"><h1>Overview</h1><span class="sub" id="summary"></span></div>
+      <div class="grid3" id="plugins"></div>
+    </section>
+    <section id="approvals">
+      <div class="head"><h2>Waiting for approval</h2><span class="mute">agents are paused until you decide</span></div>
+      <div id="queue"></div>
+    </section>
+    <section id="audit">
+      <div class="head"><h2>Audit log</h2><span class="mute">append-only · hash-chained</span></div>
+      <div class="card scroll">
+        <table class="t">
+          <thead><tr><th scope="col" class="w12">Time</th><th scope="col" class="w14">Agent</th><th scope="col" class="w20">Tool</th><th scope="col" class="w32">Arguments</th><th scope="col" class="w9">Policy</th><th scope="col" class="w13">Result</th></tr></thead>
+          <tbody id="audit-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<template id="tpl-plugin">
+  <div class="card plugin">
+    <div class="row"><span class="dot"></span><b class="name"></b><span class="state mute"></span></div>
+    <div class="m sub target"></div>
+  </div>
+</template>
+<template id="tpl-approval">
+  <div class="card approval">
+    <div class="row small"><span class="dot"></span><span class="agent"></span><span class="mute">→</span><span class="m tool"></span><span class="mute age"></span></div>
+    <pre class="m code args"></pre>
+    <div class="preview mute small"></div>
+    <div class="row actions">
+      <button class="primary approve">Approve</button>
+      <button class="secondary deny">Deny</button>
+      <input class="reason" placeholder="Reason (optional, sent to the agent)" aria-label="Reason">
+    </div>
+  </div>
+</template>
+</body>
+</html>

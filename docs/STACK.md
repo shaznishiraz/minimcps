@@ -5,7 +5,7 @@ Design canvas: https://claude.ai/artifact/7qKn7ZCJeAyEMH5uY37T1e (board "04 · S
 
 ## Decision
 
-MiniMCPs is **one statically linked Go binary**. It uses the standard library first and has **four runtime modules** at most. npm is only a delivery channel: it ships the signed binary, and its packages run no install scripts.
+MiniMCPs is **one statically linked Go binary**. It uses the standard library first and has **four direct runtime modules**. npm is only a delivery channel: it ships the signed binary, and its packages run no install scripts.
 
 The rule is native code, few dependencies, and risk we can audit. No stack is zero-risk. This one keeps the attack surface small, and every remaining part is visible, pinned and checked.
 
@@ -15,7 +15,7 @@ Earlier drafts recommended TypeScript for convenience. Strict ISO policies chang
 
 | Under ISO rules | Go (chosen) | TypeScript / Node | Rust |
 |---|---|---|---|
-| Runtime dependencies | 4 direct, ~10 total | MCP SDK alone pulls dozens | tokio, hyper, serde… ~100 crates |
+| Runtime dependencies | 4 direct, 16 shipped | MCP SDK alone pulls dozens | tokio, hyper, serde… ~100 crates |
 | What ships | 1 static binary, CGO off | Node runtime + node_modules | 1 static binary |
 | Memory safety | yes | yes | yes, strongest |
 | Vulnerability scanning | `govulncheck`, reachable code only | `npm audit`, noisy | `cargo audit` |
@@ -28,18 +28,29 @@ Earlier drafts recommended TypeScript for convenience. Strict ISO policies chang
 
 Everything not on this list comes from the Go standard library or `golang.org/x`.
 
-| Module | Why it can't be stdlib |
+| Direct module | Why it can't be stdlib |
 |---|---|
 | `github.com/modelcontextprotocol/go-sdk` | MCP protocol; official and kept in step with the spec |
 | `github.com/jackc/pgx/v5` | Postgres wire protocol, TLS, query cancellation |
 | `github.com/zalando/go-keyring` | macOS Keychain, Windows Credential Manager, Linux Secret Service |
-| `golang.org/x/…` (only as needed) | Maintained by the Go team, same review bar |
+| `golang.org/x/term` | Read a secret from the terminal without echoing it |
 
-- **GraphQL** uses `net/http` directly. Introspection is one POST, and requests are validated by the target server. No GraphQL library.
-- **Azure DevOps** calls the REST API with `net/http` and a read-only PAT. No SDK.
-- **Config** is `minimcps.json`, parsed with `encoding/json`. No TOML or YAML library.
-- **Audit log** is append-only JSONL with a SHA-256 hash chain. No SQLite.
-- **UI** is plain HTML, CSS and JS, embedded with `go:embed`. Live updates use Server-Sent Events. No framework and no npm build step.
+**What actually ships (measured on 2026-12-15 with `go list -deps ./cmd/minimcps`): 16 third-party modules.** The direct ones above pull in:
+
+| Pulled in by | Modules |
+|---|---|
+| MCP SDK | `google/jsonschema-go`, `segmentio/encoding`, `segmentio/asm`, `yosida95/uritemplate/v3`, `golang.org/x/oauth2`, `golang.org/x/sync`, `golang.org/x/time` |
+| pgx | `jackc/pgpassfile`, `jackc/pgservicefile`, `jackc/puddle/v2`, `golang.org/x/text` |
+| keyring / term | `golang.org/x/sys` (plus `godbus/dbus` on Linux and `danieljoos/wincred` on Windows) |
+
+The MCP SDK accounts for most of the indirect modules. That is accepted for v1: replacing it means maintaining our own protocol implementation, which is a larger risk. CI should fail if this list grows without a matching change to this file.
+
+- **GraphQL** will use `net/http` directly. Introspection is one POST, and requests are validated by the target server. No GraphQL library.
+- **Azure DevOps** will call the REST API with `net/http` and a read-only PAT. No SDK.
+- **Config** is `minimcps.json`, parsed with `encoding/json`. Unknown fields are an error.
+- **Audit log** is append-only JSONL with a SHA-256 hash chain and an HMAC per entry. No SQLite.
+- **UI** is plain HTML, CSS and JS, embedded with `go:embed`. It polls a local JSON endpoint. No framework and no npm build step.
+- **Tool names** use underscores (`pg_query`, `gql_execute`), since some MCP clients reject dots.
 
 Adding a module needs a written reason in this file and a reviewed PR.
 
@@ -58,11 +69,12 @@ The database enforces read-only, not our string matching. `statement_timeout`, r
 agents (Claude Code, Codex, Cursor, any MCP client)
    │ stdio by default (no open port) · optional HTTP on 127.0.0.1 with per-client token
 minimcps (one Go binary)
-   ├─ tool router (namespaces: pg.*, gql.*, ado.*)
+   ├─ tool router (prefixes: pg_*, gql_*, ado_*)
    ├─ policy engine + approval queue (auto / ask / block, per tool and per agent)
    ├─ audit log (JSONL, hash-chained, HMAC key in keychain)
    ├─ secrets (OS keychain only)
-   ├─ local UI (127.0.0.1, random port, one-time token, Origin/Host checks)
+   ├─ local UI: separate `minimcps ui` process (127.0.0.1, random token, Host/Origin checks, strict CSP)
+   ├─ approvals: request/decision files in an owner-only state dir, so `serve` opens no port
    └─ plugins: pg · gql · ado  (compiled in; enabled per project in minimcps.json)
 ```
 
@@ -82,7 +94,7 @@ Plugins are Go packages that implement one interface (`Tools()`, `Health()`, `Po
 |---|---|
 | 5.15 Access control · 8.2 Privileged access rights | Read-only DB role; writes need human approval; ADO token is read-scope only |
 | 5.17 Authentication information | Secrets live only in the OS keychain, never in config, logs or agent output |
-| 5.21 ICT supply chain security | Four-module budget, `go.sum` + Go checksum database, vendored source, CycloneDX SBOM per release |
+| 5.21 ICT supply chain security | Four direct modules (16 shipped, listed above), `go.sum` + Go checksum database, vendored source, CycloneDX SBOM per release |
 | 8.8 Management of technical vulnerabilities | `govulncheck` blocks a release; weekly scheduled scan; pinned Go toolchain |
 | 8.9 Configuration management | `minimcps.json` lives in the repo, is schema-checked and changes through PR review |
 | 8.11 Data masking · 8.12 Data leakage prevention | Column masking, row caps and output size caps before anything reaches a model |
