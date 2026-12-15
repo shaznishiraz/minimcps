@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 type fakeADO struct {

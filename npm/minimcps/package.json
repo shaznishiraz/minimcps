@@ -1,0 +1,28 @@
+{
+  "name": "minimcps",
+  "version": "0.0.0",
+  "description": "Local MCP gateway for coding agents: Postgres, GraphQL and Azure DevOps context behind human approvals and a tamper-evident audit log.",
+  "license": "Apache-2.0",
+  "homepage": "https://shaznishiraz.github.io/minimcps/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shaznishiraz/minimcps.git"
+  },
+  "bugs": "https://github.com/shaznishiraz/minimcps/issues",
+  "keywords": ["mcp", "model-context-protocol", "postgres", "graphql", "azure-devops", "claude", "codex", "cursor", "approvals", "audit"],
+  "bin": {
+    "minimcps": "bin/minimcps.js"
+  },
+  "files": ["bin/minimcps.js", "README.md"],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "minimcps-darwin-arm64": "0.0.0",
+    "minimcps-darwin-x64": "0.0.0",
+    "minimcps-linux-arm64": "0.0.0",
+    "minimcps-linux-x64": "0.0.0",
+    "minimcps-win32-arm64": "0.0.0",
+    "minimcps-win32-x64": "0.0.0"
+  }
+}

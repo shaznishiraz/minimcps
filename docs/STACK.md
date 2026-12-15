@@ -95,13 +95,13 @@ Plugins are Go packages that implement one interface (`Tools()`, `Health()`, `Po
 |---|---|
 | 5.15 Access control · 8.2 Privileged access rights | Read-only DB role; writes need human approval; ADO token is read-scope only |
 | 5.17 Authentication information | Secrets live only in the OS keychain, never in config, logs or agent output |
-| 5.21 ICT supply chain security | Four direct modules (16 shipped, listed above), `go.sum` + Go checksum database, vendored source, CycloneDX SBOM per release |
-| 8.8 Management of technical vulnerabilities | `govulncheck` blocks a release; weekly scheduled scan; pinned Go toolchain |
+| 5.21 ICT supply chain security | Four direct modules (16 shipped on macOS, 17 on Linux/Windows), `go.sum` + Go checksum database, Actions pinned by commit, CycloneDX SBOM and signed SLSA provenance per release |
+| 8.8 Management of technical vulnerabilities | `govulncheck` (all OSes) on every push/PR, weekly and before every release; Dependabot; dated reports in `docs/security/` |
 | 8.9 Configuration management | `minimcps.json` lives in the repo, is schema-checked and changes through PR review |
 | 8.11 Data masking · 8.12 Data leakage prevention | Column masking, row caps and output size caps before anything reaches a model |
-| 8.15 Logging | Append-only, hash-chained audit log; HMAC key in keychain; export to SIEM |
+| 8.15 Logging | Append-only, hash-chained audit log; HMAC key in keychain; SIEM export planned |
 | 8.24 Use of cryptography | Go stdlib `crypto/*` and `crypto/tls` only; TLS 1.2+; certificate verification on by default |
-| 8.25 Secure development life cycle · 8.28 Secure coding | CI gates: `go vet`, staticcheck, gosec, race tests, fuzzing of input handlers; signed commits; required review |
+| 8.25 Secure development life cycle · 8.28 Secure coding | In place: CI gates for `go vet`, gofmt, race tests on 3 OSes, Postgres integration tests, `go mod verify`. Planned: staticcheck, gosec, fuzzing, signed commits, required review |
 
 The mapping shows how the product supports these controls. Your ISMS owner still decides on applicability and evidence.
 
@@ -110,10 +110,10 @@ The mapping shows how the product supports these controls. Your ISMS owner still
 | Stage | What happens |
 |---|---|
 | Build | `CGO_ENABLED=0 go build -trimpath`, reproducible, pinned toolchain |
-| Sign | Sigstore cosign signatures + SLSA provenance; macOS codesign + notarization; Windows Authenticode |
-| Ship | GitHub Releases, Homebrew tap, winget |
-| npm | `minimcps` + `@minimcps/<os>-<arch>` packages hold only the binary, run no `postinstall`, and are published with npm provenance |
-| Verify | `minimcps version --verify` checks its own signature and prints the SBOM digest |
+| Sign | In place: SLSA build provenance via GitHub attestations, npm provenance. Planned: macOS codesign + notarization, Windows Authenticode |
+| Ship | GitHub Releases (in place); Homebrew tap, winget (planned) |
+| npm | `minimcps` launcher + `minimcps-<platform>-<arch>` packages hold only the binary, run no install scripts, and are published with npm provenance |
+| Verify | `gh attestation verify <file> --repo shaznishiraz/minimcps`; `npm audit signatures`. A built-in `minimcps version --verify` is planned |
 
 ## Proposed repo layout
 

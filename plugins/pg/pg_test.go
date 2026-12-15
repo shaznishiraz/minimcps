@@ -16,9 +16,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/gateway"
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/gateway"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 func setup(t *testing.T) (*Plugin, *pgx.Conn) {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/minimcps/minimcps/internal/state"
+	"github.com/shaznishiraz/minimcps/internal/state"
 )
 
 func project(t *testing.T) *state.Project {

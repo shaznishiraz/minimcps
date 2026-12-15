@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 // Event is what happened, as recorded.

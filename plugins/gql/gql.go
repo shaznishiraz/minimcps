@@ -19,11 +19,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/gateway"
-	"github.com/minimcps/minimcps/internal/httpx"
-	"github.com/minimcps/minimcps/internal/policy"
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/gateway"
+	"github.com/shaznishiraz/minimcps/internal/httpx"
+	"github.com/shaznishiraz/minimcps/internal/policy"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 const (

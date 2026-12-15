@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/minimcps/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/config"
 )
 
 func TestDecide(t *testing.T) {

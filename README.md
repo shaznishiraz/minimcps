@@ -2,6 +2,11 @@
 
 Local MCP gateway that gives coding agents project context (Postgres, GraphQL, Azure DevOps work items) behind approvals and a tamper-evident audit log.
 
+[![CI](https://github.com/shaznishiraz/minimcps/actions/workflows/ci.yml/badge.svg)](https://github.com/shaznishiraz/minimcps/actions/workflows/ci.yml)
+
+- Website (safety model, ISO 27001 notes): https://shaznishiraz.github.io/minimcps/
+- Install: `npm install -g minimcps`, or download a binary from [Releases](https://github.com/shaznishiraz/minimcps/releases)
+- Security policy: [SECURITY.md](SECURITY.md) · scan reports: [docs/security](docs/security)
 - Stack decision: [docs/STACK.md](docs/STACK.md)
 - UI design (Option B): [docs/DESIGN.md](docs/DESIGN.md)
 
@@ -54,3 +59,7 @@ Postgres integration tests run only against a disposable cluster:
 ```bash
 MINIMCPS_TEST_PG_ADMIN="host=localhost port=54329 user=postgres dbname=postgres sslmode=disable" go test ./plugins/pg
 ```
+
+## Release
+
+Push a tag like `v0.1.0`. The Release workflow reruns CI, builds 6 static binaries, writes SHA256SUMS, an SBOM and signed build provenance, creates the GitHub Release, then publishes the npm packages with provenance.

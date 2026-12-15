@@ -5,7 +5,7 @@ package policy
 import (
 	"path"
 
-	"github.com/minimcps/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/config"
 )
 
 // Kind classifies what a tool does.

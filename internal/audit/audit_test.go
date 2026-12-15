@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 var key = bytes.Repeat([]byte{7}, 32)

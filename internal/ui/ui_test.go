@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/state"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/state"
 )
 
 func server(t *testing.T) (*Server, http.Handler) {

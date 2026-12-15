@@ -19,10 +19,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/minimcps/minimcps/internal/approvals"
-	"github.com/minimcps/minimcps/internal/audit"
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/state"
+	"github.com/shaznishiraz/minimcps/internal/approvals"
+	"github.com/shaznishiraz/minimcps/internal/audit"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/state"
 )
 
 //go:embed web

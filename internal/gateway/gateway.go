@@ -11,9 +11,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/minimcps/minimcps/internal/approvals"
-	"github.com/minimcps/minimcps/internal/audit"
-	"github.com/minimcps/minimcps/internal/policy"
+	"github.com/shaznishiraz/minimcps/internal/approvals"
+	"github.com/shaznishiraz/minimcps/internal/audit"
+	"github.com/shaznishiraz/minimcps/internal/policy"
 )
 
 // Version is set at build time.

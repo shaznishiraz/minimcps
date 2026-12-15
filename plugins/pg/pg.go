@@ -22,10 +22,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/gateway"
-	"github.com/minimcps/minimcps/internal/policy"
-	"github.com/minimcps/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/gateway"
+	"github.com/shaznishiraz/minimcps/internal/policy"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
 )
 
 // Plugin is the Postgres plugin.

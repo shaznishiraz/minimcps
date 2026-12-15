@@ -1,4 +1,4 @@
-module github.com/minimcps/minimcps
+module github.com/shaznishiraz/minimcps
 
 go 1.27.5
 

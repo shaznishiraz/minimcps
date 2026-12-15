@@ -18,7 +18,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/minimcps/minimcps/internal/state"
+	"github.com/shaznishiraz/minimcps/internal/state"
 )
 
 // Request is what the human sees.

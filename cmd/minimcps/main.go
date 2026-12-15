@@ -20,17 +20,17 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/term"
 
-	"github.com/minimcps/minimcps/internal/approvals"
-	"github.com/minimcps/minimcps/internal/audit"
-	"github.com/minimcps/minimcps/internal/config"
-	"github.com/minimcps/minimcps/internal/gateway"
-	"github.com/minimcps/minimcps/internal/policy"
-	"github.com/minimcps/minimcps/internal/secrets"
-	"github.com/minimcps/minimcps/internal/state"
-	"github.com/minimcps/minimcps/internal/ui"
-	"github.com/minimcps/minimcps/plugins/ado"
-	"github.com/minimcps/minimcps/plugins/gql"
-	"github.com/minimcps/minimcps/plugins/pg"
+	"github.com/shaznishiraz/minimcps/internal/approvals"
+	"github.com/shaznishiraz/minimcps/internal/audit"
+	"github.com/shaznishiraz/minimcps/internal/config"
+	"github.com/shaznishiraz/minimcps/internal/gateway"
+	"github.com/shaznishiraz/minimcps/internal/policy"
+	"github.com/shaznishiraz/minimcps/internal/secrets"
+	"github.com/shaznishiraz/minimcps/internal/state"
+	"github.com/shaznishiraz/minimcps/internal/ui"
+	"github.com/shaznishiraz/minimcps/plugins/ado"
+	"github.com/shaznishiraz/minimcps/plugins/gql"
+	"github.com/shaznishiraz/minimcps/plugins/pg"
 )
 
 const usage = `minimcps — local MCP gateway for coding agents

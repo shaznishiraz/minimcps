@@ -1,0 +1,121 @@
+# Publishes a release when a tag like v0.2.0 is pushed:
+#   1. the full CI suite (tests, Postgres integration, vulnerability scan) must pass
+#   2. static binaries for 6 targets, SHA256SUMS and a CycloneDX SBOM
+#   3. signed build-provenance attestations (SLSA) for every archive
+#   4. a GitHub Release with all of the above
+#   5. npm packages with npm provenance (trusted publishing, or NPM_TOKEN for the first release)
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and attest
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the GitHub Release
+      id-token: write      # sign attestations
+      attestations: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # never restore a cache into a release build
+      - id: v
+        name: Version from tag
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "bad tag $GITHUB_REF_NAME"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Build static binaries
+        env:
+          CGO_ENABLED: "0"
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          mkdir -p dist/bin dist/release
+          for t in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os=${t%/*}; arch=${t#*/}; ext=""; [ "$os" = windows ] && ext=".exe"
+            GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=true \
+              -ldflags "-s -w -X github.com/shaznishiraz/minimcps/internal/gateway.Version=$VERSION" \
+              -o "dist/bin/minimcps-$os-$arch$ext" ./cmd/minimcps
+            stage="dist/stage/minimcps_${VERSION}_${os}_${arch}"
+            mkdir -p "$stage"
+            cp "dist/bin/minimcps-$os-$arch$ext" "$stage/minimcps$ext"
+            cp LICENSE README.md "$stage/"
+            if [ "$os" = windows ]; then
+              (cd dist/stage && zip -qr "../release/minimcps_${VERSION}_${os}_${arch}.zip" "minimcps_${VERSION}_${os}_${arch}")
+            else
+              tar -C dist/stage -czf "dist/release/minimcps_${VERSION}_${os}_${arch}.tar.gz" "minimcps_${VERSION}_${os}_${arch}"
+            fi
+          done
+      - name: SBOM (CycloneDX)
+        run: go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 app -json -licenses -main cmd/minimcps -output dist/release/minimcps_${{ steps.v.outputs.version }}_sbom.cdx.json
+      - name: Checksums
+        run: cd dist/release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/release/*.tar.gz
+            dist/release/*.zip
+            dist/bin/*
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/release/* \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: dist/bin/
+          retention-days: 7
+
+  npm:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm     # add required reviewers in Settings → Environments to gate publishing
+    permissions:
+      contents: read
+      id-token: write    # npm trusted publishing + provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: dist/bin
+      - name: Stage packages
+        run: node scripts/npm-stage.mjs "${{ needs.build.outputs.version }}" dist/bin dist/npm
+      - name: Publish (platform packages first, launcher last)
+        env:
+          # Only needed until trusted publishing is configured on npmjs.com.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm --version
+          tag=latest; [[ "${{ needs.build.outputs.version }}" == *-* ]] && tag=next
+          for d in dist/npm/minimcps-*/ dist/npm/minimcps/; do
+            echo "::group::$d"
+            (cd "$d" && npm publish --provenance --access public --tag "$tag")
+            echo "::endgroup::"
+          done
