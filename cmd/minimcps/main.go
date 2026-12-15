@@ -28,13 +28,16 @@ import (
 	"github.com/minimcps/minimcps/internal/secrets"
 	"github.com/minimcps/minimcps/internal/state"
 	"github.com/minimcps/minimcps/internal/ui"
+	"github.com/minimcps/minimcps/plugins/ado"
+	"github.com/minimcps/minimcps/plugins/gql"
 	"github.com/minimcps/minimcps/plugins/pg"
 )
 
 const usage = `minimcps — local MCP gateway for coding agents
 
 Usage:
-  minimcps init     [--project DIR] [--postgres]   write a starter minimcps.json
+  minimcps init     [--project DIR] [--postgres] [--graphql] [--ado]
+                                                  write a starter minimcps.json
   minimcps secret   set|delete NAME [--project DIR] store a secret in the OS keychain
   minimcps test     [--project DIR]                 test each enabled plugin's connection
   minimcps serve    [--project DIR]                 run the MCP server on stdio (for agents)
@@ -121,8 +124,12 @@ func load(dir string) (*config.Config, *state.Project, secrets.Store, error) {
 }
 
 func cmdInit(args []string) error {
-	var withPG bool
-	dir, _, err := flags("init", args, func(fs *flag.FlagSet) { fs.BoolVar(&withPG, "postgres", false, "add a Postgres section") })
+	var withPG, withGQL, withADO bool
+	dir, _, err := flags("init", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&withPG, "postgres", false, "add a Postgres section")
+		fs.BoolVar(&withGQL, "graphql", false, "add a GraphQL section")
+		fs.BoolVar(&withADO, "ado", false, "add an Azure DevOps section")
+	})
 	if err != nil {
 		return err
 	}
@@ -132,6 +139,14 @@ func cmdInit(args []string) error {
 		c.Plugins.Postgres = config.DefaultPostgres()
 		c.Plugins.Postgres.Database = "app_dev"
 	}
+	if withGQL {
+		c.Plugins.GraphQL = config.DefaultGraphQL()
+	}
+	if withADO {
+		c.Plugins.AzureDevOps = config.DefaultAzureDevOps()
+		c.Plugins.AzureDevOps.Organization = "your-org"
+		c.Plugins.AzureDevOps.Project = "your-project"
+	}
 	if err := config.Write(dir, c); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("%s already exists; edit it instead", config.FileName)
@@ -139,8 +154,18 @@ func cmdInit(args []string) error {
 		return err
 	}
 	fmt.Printf("Wrote %s. Nothing else was changed.\n", filepath.Join(dir, config.FileName))
+	var next []string
 	if withPG {
-		fmt.Println("Next: edit the postgres section, then run:\n  minimcps secret set pg.password\n  minimcps test")
+		next = append(next, "edit plugins.postgres, then: minimcps secret set pg.password")
+	}
+	if withGQL {
+		next = append(next, "edit plugins.graphql.endpoint; if the API needs auth, set headerSecret (e.g. \"gql.header\") and: minimcps secret set gql.header   (value like: Bearer eyJ…)")
+	}
+	if withADO {
+		next = append(next, "edit plugins.azureDevOps organization/project, then: minimcps secret set ado.pat   (PAT with Work Items: Read only)")
+	}
+	if len(next) > 0 {
+		fmt.Println("Next:\n  - " + strings.Join(next, "\n  - ") + "\n  - minimcps test")
 	}
 	return nil
 }
@@ -226,8 +251,48 @@ func cmdTest(ctx context.Context, args []string) error {
 			fmt.Printf("  · pg_execute is on (write role %s); every write waits for approval unless a rule says otherwise\n", p.WriteUser)
 		}
 	}
+	failed := false
+	if g := cfg.Plugins.GraphQL; g != nil && g.Enabled {
+		ran = true
+		fmt.Printf("graphql   %s\n", g.Endpoint)
+		tctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		pl, err := gql.Open(*g, store, nil)
+		if err == nil {
+			var h gql.Health
+			if h, err = pl.Check(tctx); err == nil {
+				fmt.Printf("  ✓ schema read · %d queries · %d mutations · %d types\n", h.Queries, h.Mutations, h.Types)
+				fmt.Println("  · introspection is open on this endpoint: fine for local dev, keep it off in production")
+			}
+		}
+		if err != nil {
+			fmt.Printf("  ✕ %v\n", err)
+			failed = true
+		}
+	}
+	if a := cfg.Plugins.AzureDevOps; a != nil && a.Enabled {
+		ran = true
+		fmt.Printf("azure-devops  %s/%s/%s\n", a.BaseURL, a.Organization, a.Project)
+		tctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		pl, err := ado.Open(*a, store, nil)
+		if err == nil {
+			var h ado.Health
+			if h, err = pl.Check(tctx); err == nil {
+				fmt.Printf("  ✓ token accepted · project %q · %d open items assigned to you\n", h.Project, h.AssignedToYou)
+				fmt.Println("  · MiniMCPs only reads. Make sure the PAT has only the Work Items (Read) scope.")
+			}
+		}
+		if err != nil {
+			fmt.Printf("  ✕ %v\n", err)
+			failed = true
+		}
+	}
 	if !ran {
 		fmt.Println("No plugins are enabled in", config.FileName)
+	}
+	if failed {
+		return errors.New("one or more plugins failed their test")
 	}
 	return nil
 }
@@ -258,6 +323,20 @@ func cmdServe(ctx context.Context, args []string) error {
 			return fmt.Errorf("postgres: %w", err)
 		}
 		defer pl.Close()
+		plugins = append(plugins, pl)
+	}
+	if c := cfg.Plugins.GraphQL; c != nil && c.Enabled {
+		pl, err := gql.Open(*c, store, nil)
+		if err != nil {
+			return fmt.Errorf("graphql: %w", err)
+		}
+		plugins = append(plugins, pl)
+	}
+	if c := cfg.Plugins.AzureDevOps; c != nil && c.Enabled {
+		pl, err := ado.Open(*c, store, nil)
+		if err != nil {
+			return fmt.Errorf("azure devops: %w", err)
+		}
 		plugins = append(plugins, pl)
 	}
 	g := gateway.New(policy.New(cfg.Policy), approvals.New(proj), log,

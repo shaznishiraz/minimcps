@@ -29,6 +29,11 @@ func TestParseRejects(t *testing.T) {
 		"host injection":  `{"version":1,"plugins":{"postgres":{"enabled":true,"host":"h user=postgres","database":"db","user":"u"}}}`,
 		"bad secret name": `{"version":1,"plugins":{"postgres":{"enabled":true,"host":"h","database":"db","user":"u","passwordSecret":"../x"}}}`,
 		"trailing data":   `{"version":1} {}`,
+		"gql plain http":  `{"version":1,"plugins":{"graphql":{"enabled":true,"endpoint":"http://api.example.com/graphql"}}}`,
+		"gql self-signed": `{"version":1,"plugins":{"graphql":{"enabled":true,"endpoint":"https://api.example.com/graphql","allowSelfSigned":true}}}`,
+		"gql userinfo":    `{"version":1,"plugins":{"graphql":{"enabled":true,"endpoint":"https://u:p@localhost/graphql"}}}`,
+		"ado http":        `{"version":1,"plugins":{"azureDevOps":{"enabled":true,"baseUrl":"http://dev.azure.com","organization":"o","project":"p"}}}`,
+		"ado bad project": `{"version":1,"plugins":{"azureDevOps":{"enabled":true,"organization":"o","project":"a/../b"}}}`,
 	}
 	for name, in := range cases {
 		if _, err := Parse([]byte(in)); err == nil {
@@ -47,5 +52,19 @@ func TestWriteRefusesOverwrite(t *testing.T) {
 	}
 	if _, err := Load(dir); err != nil {
 		t.Fatalf("written config does not load: %v", err)
+	}
+}
+
+func TestPluginDefaults(t *testing.T) {
+	c, err := Parse([]byte(`{"version":1,"plugins":{"graphql":{"enabled":true,"endpoint":"http://localhost:5000/graphql","allowSelfSigned":true},"azureDevOps":{"enabled":true,"organization":"contoso","project":"Orders API"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, a := c.Plugins.GraphQL, c.Plugins.AzureDevOps
+	if g.HeaderName != "Authorization" || g.TimeoutMs != 10000 || g.MaxResponseBytes != 1<<20 {
+		t.Errorf("graphql defaults: %+v", g)
+	}
+	if a.BaseURL != "https://dev.azure.com" || a.PATSecret != "ado.pat" || a.MaxItems != 50 {
+		t.Errorf("ado defaults: %+v", a)
 	}
 }

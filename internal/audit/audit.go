@@ -33,8 +33,8 @@ type Event struct {
 	Agent      string    `json:"agent"`
 	Tool       string    `json:"tool"`
 	Args       string    `json:"args,omitempty"`
-	Decision   string    `json:"decision"`         // auto | ask | block
-	Outcome    string    `json:"outcome"`          // ok | error | denied | blocked | timeout
+	Decision   string    `json:"decision"` // auto | ask | block
+	Outcome    string    `json:"outcome"`  // ok | error | denied | blocked | timeout
 	ApprovalID string    `json:"approvalId,omitempty"`
 	DurationMs int64     `json:"durationMs"`
 	Error      string    `json:"error,omitempty"`

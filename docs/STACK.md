@@ -45,8 +45,9 @@ Everything not on this list comes from the Go standard library or `golang.org/x`
 
 The MCP SDK accounts for most of the indirect modules. That is accepted for v1: replacing it means maintaining our own protocol implementation, which is a larger risk. CI should fail if this list grows without a matching change to this file.
 
-- **GraphQL** will use `net/http` directly. Introspection is one POST, and requests are validated by the target server. No GraphQL library.
-- **Azure DevOps** will call the REST API with `net/http` and a read-only PAT. No SDK.
+- **GraphQL** uses `net/http` directly. Introspection is one POST, and requests are validated by the target server. No GraphQL library: a small lexer (`plugins/gql/document.go`) only decides which operation type a document runs, skipping strings, comments and directives, so a mutation cannot go through the query tool.
+- **Azure DevOps** calls the REST API (7.1) with `net/http` and a PAT scoped to Work Items (Read). No SDK. Every tool is read-only.
+- **Outbound HTTP** (`internal/httpx`): TLS 1.2+, certificate checks on (self-signed allowed only for localhost), no proxy, no redirects, response size caps.
 - **Config** is `minimcps.json`, parsed with `encoding/json`. Unknown fields are an error.
 - **Audit log** is append-only JSONL with a SHA-256 hash chain and an HMAC per entry. No SQLite.
 - **UI** is plain HTML, CSS and JS, embedded with `go:embed`. It polls a local JSON endpoint. No framework and no npm build step.

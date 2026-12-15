@@ -131,14 +131,20 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 		target := p.User + "@" + p.Host + ":" + itoa(p.Port) + "/" + p.Database
 		plugins = append(plugins, pluginView{ID: "pg", Name: "Postgres", Enabled: p.Enabled, Target: target})
 	}
+	if g := s.cfg.Plugins.GraphQL; g != nil {
+		plugins = append(plugins, pluginView{ID: "gql", Name: "GraphQL", Enabled: g.Enabled, Target: g.Endpoint})
+	}
+	if a := s.cfg.Plugins.AzureDevOps; a != nil {
+		plugins = append(plugins, pluginView{ID: "ado", Name: "Azure DevOps", Enabled: a.Enabled, Target: a.Organization + "/" + a.Project})
+	}
 	writeJSON(w, map[string]any{
-		"project":  s.cfg.Project,
-		"dir":      s.proj.Dir,
-		"mode":     s.cfg.Policy.Mode,
-		"plugins":  plugins,
-		"pending":  nonNil(pending),
-		"audit":    nonNil(events),
-		"now":      time.Now().UTC(),
+		"project": s.cfg.Project,
+		"dir":     s.proj.Dir,
+		"mode":    s.cfg.Policy.Mode,
+		"plugins": plugins,
+		"pending": nonNil(pending),
+		"audit":   nonNil(events),
+		"now":     time.Now().UTC(),
 	})
 }
 

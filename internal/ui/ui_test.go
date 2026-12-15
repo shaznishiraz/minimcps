@@ -59,7 +59,11 @@ func TestTokenFlowAndGuards(t *testing.T) {
 		t.Errorf("rebinding host: %d", w.Code)
 	}
 	post := "/api/approvals/apr_0000000000000000/approve"
-	if w := do(h, "POST", post, func(r *http.Request) { withCookie(r); r.Header.Set("Origin", "http://evil.test") ; r.Header.Set("X-MiniMCPs", "1") }); w.Code != http.StatusForbidden {
+	if w := do(h, "POST", post, func(r *http.Request) {
+		withCookie(r)
+		r.Header.Set("Origin", "http://evil.test")
+		r.Header.Set("X-MiniMCPs", "1")
+	}); w.Code != http.StatusForbidden {
 		t.Errorf("cross-origin post: %d", w.Code)
 	}
 	if w := do(h, "POST", post, func(r *http.Request) { withCookie(r); r.Header.Set("Origin", "http://127.0.0.1:7777") }); w.Code != http.StatusForbidden {

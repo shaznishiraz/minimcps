@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -57,28 +59,54 @@ type Rule struct {
 
 // Plugins holds one optional section per plugin. A nil section is off.
 type Plugins struct {
-	Postgres *Postgres `json:"postgres,omitempty"`
+	Postgres    *Postgres    `json:"postgres,omitempty"`
+	GraphQL     *GraphQL     `json:"graphql,omitempty"`
+	AzureDevOps *AzureDevOps `json:"azureDevOps,omitempty"`
+}
+
+// GraphQL configures the gql plugin.
+type GraphQL struct {
+	Enabled          bool   `json:"enabled"`
+	Endpoint         string `json:"endpoint"`
+	HeaderName       string `json:"headerName,omitempty"`
+	HeaderSecret     string `json:"headerSecret,omitempty"`
+	AllowSelfSigned  bool   `json:"allowSelfSigned,omitempty"`
+	TimeoutMs        int    `json:"timeoutMs"`
+	MaxResponseBytes int    `json:"maxResponseBytes"`
+}
+
+// AzureDevOps configures the ado plugin (read-only).
+type AzureDevOps struct {
+	Enabled      bool   `json:"enabled"`
+	BaseURL      string `json:"baseUrl"`
+	Organization string `json:"organization"`
+	Project      string `json:"project"`
+	PATSecret    string `json:"patSecret"`
+	MaxItems     int    `json:"maxItems"`
 }
 
 // Postgres configures the pg plugin.
 type Postgres struct {
-	Enabled            bool     `json:"enabled"`
-	Host               string   `json:"host"`
-	Port               int      `json:"port"`
-	Database           string   `json:"database"`
-	User               string   `json:"user"`
-	PasswordSecret     string   `json:"passwordSecret,omitempty"`
-	SSLMode            string   `json:"sslMode"`
-	WriteUser          string   `json:"writeUser,omitempty"`
-	WritePasswordSecret string  `json:"writePasswordSecret,omitempty"`
-	RowLimit           int      `json:"rowLimit"`
-	StatementTimeoutMs int      `json:"statementTimeoutMs"`
-	MaskColumns        []string `json:"maskColumns,omitempty"`
+	Enabled             bool     `json:"enabled"`
+	Host                string   `json:"host"`
+	Port                int      `json:"port"`
+	Database            string   `json:"database"`
+	User                string   `json:"user"`
+	PasswordSecret      string   `json:"passwordSecret,omitempty"`
+	SSLMode             string   `json:"sslMode"`
+	WriteUser           string   `json:"writeUser,omitempty"`
+	WritePasswordSecret string   `json:"writePasswordSecret,omitempty"`
+	RowLimit            int      `json:"rowLimit"`
+	StatementTimeoutMs  int      `json:"statementTimeoutMs"`
+	MaskColumns         []string `json:"maskColumns,omitempty"`
 }
 
 var (
 	secretName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	identName  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$]{0,62}$`)
+	headerName = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	adoOrg     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,49}$`)
+	adoProject = regexp.MustCompile(`^[^/\\:*?"<>|#%&+\x00-\x1f]{1,64}$`)
 	sslModes   = map[string]bool{"disable": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true}
 )
 
@@ -104,6 +132,25 @@ func DefaultPostgres() *Postgres {
 		StatementTimeoutMs: 5000,
 		MaskColumns:        []string{"password", "token", "secret", "email"},
 	}
+}
+
+// DefaultGraphQL returns a GraphQL section with safe defaults.
+func DefaultGraphQL() *GraphQL {
+	return &GraphQL{Enabled: true, Endpoint: "https://localhost:5001/graphql", TimeoutMs: 10000, MaxResponseBytes: 1 << 20}
+}
+
+// DefaultAzureDevOps returns an Azure DevOps section with safe defaults.
+func DefaultAzureDevOps() *AzureDevOps {
+	return &AzureDevOps{Enabled: true, BaseURL: "https://dev.azure.com", PATSecret: "ado.pat", MaxItems: 50}
+}
+
+// IsLoopback reports whether host (no port) is this machine.
+func IsLoopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // Load reads and validates dir/minimcps.json. Unknown fields are an error so
@@ -166,6 +213,12 @@ func (c *Config) Validate() error {
 	if p := c.Plugins.Postgres; p != nil {
 		errs = append(errs, p.validate()...)
 	}
+	if g := c.Plugins.GraphQL; g != nil {
+		errs = append(errs, g.validate()...)
+	}
+	if a := c.Plugins.AzureDevOps; a != nil {
+		errs = append(errs, a.validate()...)
+	}
 	return errors.Join(errs...)
 }
 
@@ -213,6 +266,77 @@ func (p *Postgres) validate() []error {
 	}
 	if p.StatementTimeoutMs < 100 || p.StatementTimeoutMs > 600000 {
 		bad("statementTimeoutMs must be 100..600000")
+	}
+	return errs
+}
+
+func (g *GraphQL) validate() []error {
+	var errs []error
+	bad := func(f string, a ...any) { errs = append(errs, fmt.Errorf("plugins.graphql."+f, a...)) }
+	u, err := url.Parse(g.Endpoint)
+	switch {
+	case err != nil || u.Host == "" || u.User != nil || u.Fragment != "":
+		bad("endpoint %q is not a valid URL", g.Endpoint)
+	case u.Scheme == "http" && !IsLoopback(u.Hostname()):
+		bad("endpoint must use https unless it is on this machine")
+	case u.Scheme != "http" && u.Scheme != "https":
+		bad("endpoint must be http(s)")
+	}
+	if g.AllowSelfSigned && (u == nil || !IsLoopback(u.Hostname())) {
+		bad("allowSelfSigned is only allowed for localhost endpoints")
+	}
+	if g.HeaderName == "" {
+		g.HeaderName = "Authorization"
+	}
+	if !headerName.MatchString(g.HeaderName) {
+		bad("headerName %q is invalid", g.HeaderName)
+	}
+	if g.HeaderSecret != "" && !secretName.MatchString(g.HeaderSecret) {
+		bad("headerSecret %q: use lowercase letters, digits, . _ -", g.HeaderSecret)
+	}
+	if g.TimeoutMs == 0 {
+		g.TimeoutMs = 10000
+	}
+	if g.TimeoutMs < 500 || g.TimeoutMs > 120000 {
+		bad("timeoutMs must be 500..120000")
+	}
+	if g.MaxResponseBytes == 0 {
+		g.MaxResponseBytes = 1 << 20
+	}
+	if g.MaxResponseBytes < 1024 || g.MaxResponseBytes > 16<<20 {
+		bad("maxResponseBytes must be 1024..16777216")
+	}
+	return errs
+}
+
+func (a *AzureDevOps) validate() []error {
+	var errs []error
+	bad := func(f string, v ...any) { errs = append(errs, fmt.Errorf("plugins.azureDevOps."+f, v...)) }
+	if a.BaseURL == "" {
+		a.BaseURL = "https://dev.azure.com"
+	}
+	u, err := url.Parse(a.BaseURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		bad("baseUrl must be an https URL with no query, e.g. https://dev.azure.com")
+	}
+	a.BaseURL = strings.TrimRight(a.BaseURL, "/")
+	if !adoOrg.MatchString(a.Organization) {
+		bad("organization %q is invalid", a.Organization)
+	}
+	if !adoProject.MatchString(a.Project) {
+		bad("project %q is invalid", a.Project)
+	}
+	if a.PATSecret == "" {
+		a.PATSecret = "ado.pat"
+	}
+	if !secretName.MatchString(a.PATSecret) {
+		bad("patSecret %q: use lowercase letters, digits, . _ -", a.PATSecret)
+	}
+	if a.MaxItems == 0 {
+		a.MaxItems = 50
+	}
+	if a.MaxItems < 1 || a.MaxItems > 200 {
+		bad("maxItems must be 1..200")
 	}
 	return errs
 }
