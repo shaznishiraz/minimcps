@@ -62,4 +62,4 @@ MINIMCPS_TEST_PG_ADMIN="host=localhost port=54329 user=postgres dbname=postgres 
 
 ## Release
 
-Push a tag like `v0.1.0`. The Release workflow reruns CI, builds 6 static binaries, writes SHA256SUMS, an SBOM and signed build provenance, creates the GitHub Release, then publishes the npm packages with provenance.
+Push a tag like `v0.1.0`. The Release workflow reruns CI, builds 6 static binaries, writes SHA256SUMS, an SBOM and signed build provenance, creates the GitHub Release, then **stages** the npm packages with provenance (`npm stage publish`). CI cannot make a version live: a maintainer approves each staged version with 2FA on npmjs.com (Staged Packages) or with `npm stage approve <id>`, platform packages before `minimcps`.

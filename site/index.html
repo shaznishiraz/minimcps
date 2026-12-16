@@ -125,7 +125,7 @@
       <tr><td>Dependency updates</td><td>Dependabot pull requests weekly for Go modules and Actions.</td><td><span class="ok">in place</span></td></tr>
       <tr><td>Tests in CI</td><td>Race-enabled unit tests on macOS, Linux, Windows; Postgres 17 integration tests.</td><td><span class="ok">in place</span></td></tr>
       <tr><td>Release integrity</td><td>Static builds (<code>CGO_ENABLED=0 -trimpath</code>), SHA256SUMS, CycloneDX SBOM, signed SLSA build provenance per file, npm provenance.</td><td><span class="ok">in place</span></td></tr>
-      <tr><td>npm packages</td><td>Launcher + one package per platform holding only the binary. No <code>postinstall</code> or other install scripts.</td><td><span class="ok">in place</span></td></tr>
+      <tr><td>npm packages</td><td>Launcher + one package per platform holding only the binary. No <code>postinstall</code> or other install scripts. Staged publishing: CI only stages a release, and a maintainer approves it with 2FA before it goes live.</td><td><span class="ok">in place</span></td></tr>
       <tr><td>Static analysis and fuzzing</td><td>staticcheck, gosec, fuzzing of input parsers.</td><td><span class="plan">planned</span></td></tr>
       <tr><td>OS code signing</td><td>macOS notarization, Windows Authenticode.</td><td><span class="plan">planned</span></td></tr>
       <tr><td>Independent review</td><td>Security review by someone other than the authors.</td><td><span class="plan">planned</span></td></tr>

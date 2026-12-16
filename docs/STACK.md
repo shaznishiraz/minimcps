@@ -112,7 +112,7 @@ The mapping shows how the product supports these controls. Your ISMS owner still
 | Build | `CGO_ENABLED=0 go build -trimpath`, reproducible, pinned toolchain |
 | Sign | In place: SLSA build provenance via GitHub attestations, npm provenance. Planned: macOS codesign + notarization, Windows Authenticode |
 | Ship | GitHub Releases (in place); Homebrew tap, winget (planned) |
-| npm | `minimcps` launcher + `minimcps-<platform>-<arch>` packages hold only the binary, run no install scripts, and are published with npm provenance |
+| npm | `minimcps` launcher + `minimcps-<platform>-<arch>` packages hold only the binary, run no install scripts, and are published with npm provenance. CI only *stages* them (`npm stage publish`); a maintainer approves with 2FA before they go live |
 | Verify | `gh attestation verify <file> --repo shaznishiraz/minimcps`; `npm audit signatures`. A built-in `minimcps version --verify` is planned |
 
 ## Proposed repo layout
